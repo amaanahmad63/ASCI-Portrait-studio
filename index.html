@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<title>Particle Portrait Studio</title>
+<style>
+:root {
+    color-scheme: dark;
+    --lime: #d7ff70;
+    --cyan: #66f4ee;
+    --text: #f5f7f2;
+    --muted: #9ba39e;
+    --glass: rgba(15, 20, 20, .79);
+    --line: rgba(220, 244, 235, .14);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #000;
+}
+
+body {
+    color: var(--text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+button, select, input { font: inherit; }
+button, select { color: inherit; }
+
+#portrait {
+    position: fixed;
+    inset: 0;
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.brand {
+    position: fixed;
+    z-index: 2;
+    top: 24px;
+    left: 28px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    pointer-events: none;
+    transition: opacity .45s ease, transform .45s ease;
+}
+
+.brand-mark {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 16px rgba(215, 255, 112, .85);
+}
+
+.brand-copy { display: grid; gap: 3px; }
+.brand-title { font-size: 11px; font-weight: 700; letter-spacing: .18em; }
+.brand-subtitle { color: rgba(224, 233, 226, .53); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; }
+
+.hint {
+    position: fixed;
+    z-index: 2;
+    top: 25px;
+    right: 28px;
+    color: rgba(224, 233, 226, .48);
+    font-size: 10px;
+    letter-spacing: .12em;
+    pointer-events: none;
+    text-transform: uppercase;
+    transition: opacity .45s ease, transform .45s ease;
+}
+
+.drop-message {
+    position: fixed;
+    z-index: 4;
+    inset: 18px;
+    display: grid;
+    place-items: center;
+    border: 1px dashed rgba(215, 255, 112, .65);
+    border-radius: 18px;
+    background: rgba(0, 0, 0, .66);
+    color: var(--lime);
+    font-size: clamp(14px, 2vw, 20px);
+    letter-spacing: .14em;
+    opacity: 0;
+    pointer-events: none;
+    text-transform: uppercase;
+    transition: opacity .2s ease;
+}
+
+body.drop-active .drop-message { opacity: 1; }
+
+.toolbar {
+    position: fixed;
+    z-index: 5;
+    right: 18px;
+    bottom: 18px;
+    left: 18px;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    transition: opacity .5s ease, transform .5s ease;
+}
+
+.toolbar.is-hidden {
+    transform: translateY(calc(100% + 30px));
+    opacity: 0;
+}
+
+.toolbar-inner {
+    width: max-content;
+    max-width: 100%;
+    padding: 11px;
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    background: var(--glass);
+    box-shadow: 0 16px 70px rgba(0, 0, 0, .5), inset 0 1px rgba(255, 255, 255, .035);
+    backdrop-filter: blur(22px) saturate(130%);
+    pointer-events: auto;
+}
+
+.main-controls {
+    display: flex;
+    align-items: end;
+    gap: 8px;
+}
+
+.control {
+    display: grid;
+    min-width: 118px;
+    gap: 5px;
+}
+
+.control > span, .range-control > span {
+    padding-left: 3px;
+    color: rgba(210, 221, 214, .57);
+    font-size: 9px;
+    font-weight: 650;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+}
+
+select, .action {
+    min-height: 39px;
+    border: 1px solid rgba(220, 244, 235, .13);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .055);
+    font-size: 11px;
+    transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+
+select {
+    width: 100%;
+    padding: 0 25px 0 10px;
+    cursor: pointer;
+}
+
+.action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 12px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.action:hover, select:hover {
+    border-color: rgba(215, 255, 112, .5);
+    background-color: rgba(255, 255, 255, .1);
+}
+
+.action:active { transform: scale(.97); }
+.action:focus-visible, select:focus-visible, input:focus-visible + .range-value {
+    outline: 2px solid var(--lime);
+    outline-offset: 3px;
+}
+
+.action-primary {
+    border-color: rgba(215, 255, 112, .37);
+    background: rgba(215, 255, 112, .12);
+    color: var(--lime);
+}
+
+.action-cyan {
+    border-color: rgba(102, 244, 238, .32);
+    color: var(--cyan);
+}
+
+.icon { font-size: 14px; line-height: 1; }
+
+.file-label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 39px;
+    padding: 0 12px;
+    border: 1px solid rgba(215, 255, 112, .37);
+    border-radius: 9px;
+    background: var(--lime);
+    color: #14190d;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.file-label:hover { transform: translateY(-1px); background: #e4ffa0; }
+.file-label input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+}
+
+.range-control {
+    display: grid;
+    width: 128px;
+    gap: 6px;
+    padding: 0 4px 3px;
+}
+
+.range-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.range-value {
+    color: var(--text);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+input[type="range"] {
+    width: 100%;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--lime);
+    cursor: pointer;
+}
+
+.advanced {
+    display: none;
+    grid-template-columns: repeat(4, minmax(112px, 1fr));
+    gap: 14px;
+    padding: 12px 4px 3px;
+    margin-top: 10px;
+    border-top: 1px solid rgba(220, 244, 235, .1);
+}
+
+.toolbar-inner.expanded .advanced { display: grid; }
+
+.status {
+    position: fixed;
+    z-index: 3;
+    bottom: 98px;
+    left: 50%;
+    max-width: min(90vw, 500px);
+    padding: 8px 13px;
+    border: 1px solid rgba(220, 244, 235, .1);
+    border-radius: 999px;
+    background: rgba(7, 10, 10, .68);
+    color: rgba(236, 243, 237, .77);
+    font-size: 11px;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 8px);
+    transition: opacity .25s ease, transform .25s ease;
+}
+
+.status.visible { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 900px) {
+    .range-control { width: 105px; }
+    .main-controls { gap: 6px; }
+    .control { min-width: 106px; }
+    .action { padding: 0 9px; }
+}
+
+@media (max-width: 700px) {
+    .brand { top: 15px; left: 16px; }
+    .hint { top: 17px; right: 16px; max-width: 42vw; font-size: 8px; text-align: right; }
+    .toolbar { right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); left: 8px; }
+    .toolbar-inner { width: 100%; padding: 8px; border-radius: 14px; }
+    .main-controls { flex-wrap: wrap; align-items: center; justify-content: center; }
+    .control { min-width: 0; flex: 1 1 30%; }
+    .control select { min-height: 35px; font-size: 10px; }
+    .file-label, .action { min-height: 35px; flex: 1 1 auto; padding: 0 9px; font-size: 10px; }
+    .range-control { width: calc(50% - 8px); }
+    .advanced { grid-template-columns: repeat(2, minmax(100px, 1fr)); gap: 11px; max-height: 34vh; overflow-y: auto; }
+    .status { bottom: 155px; }
+}
+
+@media (max-width: 390px) {
+    .hint { display: none; }
+    .main-controls { gap: 5px; }
+    .control { flex-basis: calc(50% - 5px); }
+    .action { flex-basis: calc(33% - 5px); }
+    .file-label { flex-basis: calc(50% - 5px); }
+}
+</style>
+</head>
+<body>
+<canvas id="portrait" aria-label="Full-screen portrait made from animated circular light particles"></canvas>
+<div class="brand" aria-hidden="true">
+    <span class="brand-mark"></span>
+    <div class="brand-copy">
+        <span class="brand-title">PARTICLE PORTRAIT</span>
+        <span class="brand-subtitle">Digital light study</span>
+    </div>
+</div>
+<div class="hint" aria-hidden="true">Move to disturb the light · Drag a photo anywhere</div>
+<div class="drop-message" aria-hidden="true">Release to create your particle portrait</div>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+
+<section id="toolbar" class="toolbar" aria-label="Portrait controls">
+    <div id="toolbarInner" class="toolbar-inner">
+        <div class="main-controls">
+            <label class="file-label">
+                <input id="upload" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-label="Upload a portrait photo">
+                <span aria-hidden="true">＋</span> Add photo
+            </label>
+
+            <button id="play" class="action action-primary" type="button" aria-label="Pause animation">
+                <span class="icon" aria-hidden="true">Ⅱ</span><span id="playText">Pause</span>
+            </button>
+            <button id="reset" class="action" type="button" aria-label="Reset animation">
+                <span class="icon" aria-hidden="true">↺</span> Reset
+            </button>
+
+            <label class="control">
+                <span>Particle style</span>
+                <select id="animationStyle" aria-label="Particle animation style">
+                    <option value="cinematic">Cinematic reveal</option>
+                    <option value="explosion">Particle explosion</option>
+                    <option value="floating">Smooth floating</option>
+                    <option value="wave">Digital wave</option>
+                    <option value="magnetic">Magnetic cursor</option>
+                    <option value="dissolve">Dissolve / assemble</option>
+                </select>
+            </label>
+
+            <label class="control">
+                <span>Colour palette</span>
+                <select id="palette" aria-label="Particle colour palette">
+                    <option value="original">Original photo</option>
+                    <option value="white">White LED</option>
+                    <option value="gold">Golden</option>
+                    <option value="cyan">Neon cyan</option>
+                    <option value="green">Matrix green</option>
+                    <option value="warm">Warm cinema</option>
+                </select>
+            </label>
+
+            <label class="range-control">
+                <span class="range-heading"><span>Density</span><output id="densityValue" class="range-value">8 px</output></span>
+                <input id="density" type="range" min="5" max="18" step="1" value="8" aria-label="Particle spacing">
+            </label>
+
+            <button id="settings" class="action" type="button" aria-expanded="false" aria-controls="advanced">
+                <span class="icon" aria-hidden="true">☷</span> Adjust
+            </button>
+            <button id="download" class="action" type="button" aria-label="Download high quality PNG">
+                <span class="icon" aria-hidden="true">↓</span> PNG
+            </button>
+            <button id="record" class="action action-cyan" type="button" aria-label="Record animation as video">
+                <span class="icon" aria-hidden="true">●</span> Record
+            </button>
+            <button id="fullscreen" class="action" type="button" aria-label="Enter fullscreen">
+                <span class="icon" aria-hidden="true">⛶</span>
+            </button>
+        </div>
+
+        <div id="advanced" class="advanced" aria-label="Advanced particle settings">
+            <label class="range-control">
+                <span class="range-heading"><span>Particle size</span><output id="sizeValue" class="range-value">1.0×</output></span>
+                <input id="size" type="range" min=".5" max="1.8" step=".1" value="1" aria-label="Particle size">
+            </label>
+            <label class="range-control">
+                <span class="range-heading"><span>Speed</span><output id="speedValue" class="range-value">1.0×</output></span>
+                <input id="speed" type="range" min=".25" max="2" step=".05" value="1" aria-label="Animation speed">
+            </label>
+            <label class="range-control">
+                <span class="range-heading"><span>Glow</span><output id="glowValue" class="range-value">5</output></span>
+                <input id="glow" type="range" min="0" max="12" step="1" value="5" aria-label="Particle glow intensity">
+            </label>
+            <label class="range-control">
+                <span class="range-heading"><span>Movement</span><output id="motionValue" class="range-value">1.0×</output></span>
+                <input id="motion" type="range" min=".2" max="2.5" step=".1" value="1" aria-label="Particle movement strength">
+            </label>
+            <label class="range-control">
+                <span class="range-heading"><span>Brightness</span><output id="brightnessValue" class="range-value">1.0×</output></span>
+                <input id="brightness" type="range" min=".5" max="1.8" step=".05" value="1" aria-label="Image brightness">
+            </label>
+            <label class="range-control">
+                <span class="range-heading"><span>Contrast</span><output id="contrastValue" class="range-value">1.0×</output></span>
+                <input id="contrast" type="range" min=".5" max="2" step=".05" value="1" aria-label="Image contrast">
+            </label>
+        </div>
+    </div>
+</section>
+
+<script>
+"use strict";
+
+const canvas = document.getElementById("portrait");
+const ctx = canvas.getContext("2d", { alpha: false });
+const sourceCanvas = document.createElement("canvas");
+const sourceContext = sourceCanvas.getContext("2d", { willReadFrequently: true });
+
+const ui = {
+    upload: document.getElementById("upload"),
+    animation: document.getElementById("animationStyle"),
+    palette: document.getElementById("palette"),
+    density: document.getElementById("density"),
+    densityValue: document.getElementById("densityValue"),
+    play: document.getElementById("play"),
+    playText: document.getElementById("playText"),
+    reset: document.getElementById("reset"),
+    fullscreen: document.getElementById("fullscreen"),
+    download: document.getElementById("download"),
+    record: document.getElementById("record"),
+    settings: document.getElementById("settings"),
+    toolbar: document.getElementById("toolbar"),
+    toolbarInner: document.getElementById("toolbarInner"),
+    status: document.getElementById("status")
+};
+
+const settings = {
+    size: document.getElementById("size"),
+    speed: document.getElementById("speed"),
+    glow: document.getElementById("glow"),
+    motion: document.getElementById("motion"),
+    brightness: document.getElementById("brightness"),
+    contrast: document.getElementById("contrast")
+};
+
+const settingOutputs = {
+    size: document.getElementById("sizeValue"),
+    speed: document.getElementById("speedValue"),
+    glow: document.getElementById("glowValue"),
+    motion: document.getElementById("motionValue"),
+    brightness: document.getElementById("brightnessValue"),
+    contrast: document.getElementById("contrastValue")
+};
+
+const BASE_W = 1600;
+const BASE_H = 900;
+const pointer = { x: -10000, y: -10000 };
+let image = null;
+let particles = [];
+let logicalWidth = window.innerWidth;
+let logicalHeight = window.innerHeight;
+let pixelRatio = 1;
+let running = true;
+let elapsed = 0;
+let lastFrame = 0;
+let dirty = true;
+let hideTimer = 0;
+let statusTimer = 0;
+let recorder = null;
+let recorderChunks = [];
+let dragDepth = 0;
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function showStatus(message, duration = 3200) {
+    ui.status.textContent = message;
+    ui.status.classList.add("visible");
+    clearTimeout(statusTimer);
+    if (duration > 0) {
+        statusTimer = setTimeout(() => ui.status.classList.remove("visible"), duration);
+    }
+}
+
+function wakeControls() {
+    ui.toolbar.classList.remove("is-hidden");
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+        if (!ui.toolbarInner.matches(":hover") && !document.fullscreenElement) {
+            ui.toolbar.classList.add("is-hidden");
+        } else if (document.fullscreenElement) {
+            ui.toolbar.classList.add("is-hidden");
+        }
+    }, 4200);
+}
+
+function markDirty() {
+    dirty = true;
+    wakeControls();
+}
+
+function setCanvasResolution() {
+    logicalWidth = Math.max(1, window.innerWidth);
+    logicalHeight = Math.max(1, window.innerHeight);
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
+    canvas.width = Math.round(logicalWidth * pixelRatio);
+    canvas.height = Math.round(logicalHeight * pixelRatio);
+    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    if (image) createParticles();
+    dirty = true;
+}
+
+function isSupportedImage(file) {
+    const mimeOk = ["image/jpeg", "image/png", "image/webp"].includes(file.type.toLowerCase());
+    const extensionOk = /\.(jpe?g|png|webp)$/i.test(file.name);
+    return mimeOk || extensionOk;
+}
+
+function handleImageFile(file) {
+    if (!file) return;
+    if (!isSupportedImage(file)) {
+        showStatus("Choose a JPG, PNG, or WEBP image.");
+        return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const nextImage = new Image();
+    nextImage.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        image = nextImage;
+        createParticles();
+        resetAnimation();
+        showStatus(`${particles.length.toLocaleString()} light particles · photo fitted without cropping`);
+    };
+    nextImage.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        showStatus("This image could not be opened. Try another JPG, PNG, or WEBP.");
+    };
+    nextImage.src = objectUrl;
+}
+
+function createParticles() {
+    if (!image) return;
+    const processingScale = Math.min(1, 2200 / logicalWidth, 1600 / logicalHeight);
+    const sourceWidth = Math.max(1, Math.round(logicalWidth * processingScale));
+    const sourceHeight = Math.max(1, Math.round(logicalHeight * processingScale));
+    sourceCanvas.width = sourceWidth;
+    sourceCanvas.height = sourceHeight;
+    sourceContext.fillStyle = "#000";
+    sourceContext.fillRect(0, 0, sourceWidth, sourceHeight);
+
+    const fitScale = Math.min(sourceWidth / image.naturalWidth, sourceHeight / image.naturalHeight);
+    const fitWidth = image.naturalWidth * fitScale;
+    const fitHeight = image.naturalHeight * fitScale;
+    sourceContext.drawImage(
+        image,
+        (sourceWidth - fitWidth) / 2,
+        (sourceHeight - fitHeight) / 2,
+        fitWidth,
+        fitHeight
+    );
+
+    const pixels = sourceContext.getImageData(0, 0, sourceWidth, sourceHeight).data;
+    const spacing = Number(ui.density.value) * processingScale;
+    const step = Math.max(1, spacing);
+    const nextParticles = [];
+
+    for (let sy = step / 2; sy < sourceHeight; sy += step) {
+        for (let sx = step / 2; sx < sourceWidth; sx += step) {
+            const x = Math.min(sourceWidth - 1, Math.floor(sx));
+            const y = Math.min(sourceHeight - 1, Math.floor(sy));
+            const index = (y * sourceWidth + x) * 4;
+            const red = pixels[index];
+            const green = pixels[index + 1];
+            const blue = pixels[index + 2];
+            const brightness = (red * .299 + green * .587 + blue * .114) / 255;
+            const seed = Math.random() * Math.PI * 2;
+            const startDistance = 35 + Math.random() * Math.min(logicalWidth, logicalHeight) * .32;
+
+            nextParticles.push({
+                x: sx / processingScale,
+                y: sy / processingScale,
+                red,
+                green,
+                blue,
+                brightness,
+                seed,
+                angle: seed,
+                startDistance,
+                px: sx / processingScale,
+                py: sy / processingScale,
+                vx: 0,
+                vy: 0
+            });
+        }
+    }
+
+    particles = nextParticles;
+    dirty = true;
+}
+
+function resetAnimation() {
+    elapsed = 0;
+    for (const particle of particles) {
+        const distance = ui.animation.value === "cinematic" ? particle.startDistance : 0;
+        particle.px = particle.x + Math.cos(particle.angle) * distance;
+        particle.py = particle.y + Math.sin(particle.angle) * distance;
+        particle.vx = 0;
+        particle.vy = 0;
+    }
+    dirty = true;
+}
+
+function adjustedBrightness(value) {
+    const contrast = Number(settings.contrast.value);
+    const brightness = Number(settings.brightness.value);
+    return clamp((value - .5) * contrast + .5 + brightness - 1, 0, 1);
+}
+
+function channel(value) {
+    const contrast = Number(settings.contrast.value);
+    const brightness = Number(settings.brightness.value);
+    return Math.round(clamp((value / 255 - .5) * contrast + .5 + brightness - 1, 0, 1) * 255);
+}
+
+function particleColor(particle) {
+    const light = adjustedBrightness(particle.brightness);
+    switch (ui.palette.value) {
+        case "white": {
+            const value = Math.round(115 + light * 140);
+            return `rgb(${value},${value},${value})`;
+        }
+        case "gold":
+            return `rgb(${Math.round(165 + light * 90)},${Math.round(92 + light * 135)},${Math.round(24 + light * 55)})`;
+        case "cyan":
+            return `rgb(${Math.round(40 + light * 95)},${Math.round(150 + light * 105)},${Math.round(175 + light * 80)})`;
+        case "green":
+            return `rgb(${Math.round(28 + light * 70)},${Math.round(135 + light * 120)},${Math.round(55 + light * 100)})`;
+        case "warm":
+            return `rgb(${Math.round(170 + light * 85)},${Math.round(65 + light * 145)},${Math.round(34 + light * 125)})`;
+        default:
+            return `rgb(${channel(particle.red)},${channel(particle.green)},${channel(particle.blue)})`;
+    }
+}
+
+function presetOffset(particle) {
+    const movement = Number(settings.motion.value);
+    const style = ui.animation.value;
+    let x = 0;
+    let y = 0;
+
+    if (style === "explosion") {
+        const burst = Math.exp(-elapsed * 1.15);
+        const distance = particle.startDistance * 1.7 * burst * movement;
+        x += Math.cos(particle.angle) * distance;
+        y += Math.sin(particle.angle) * distance;
+    } else if (style === "floating") {
+        x += Math.sin(elapsed * .9 + particle.seed) * 2.2 * movement;
+        y += Math.cos(elapsed * .75 + particle.seed * 1.3) * 2.2 * movement;
+    } else if (style === "wave") {
+        const wave = Math.sin(particle.x * .012 + elapsed * 2.5);
+        y += wave * 6 * movement;
+        x += Math.cos(particle.y * .009 - elapsed * 1.5) * 1.5 * movement;
+    } else if (style === "dissolve") {
+        const phase = elapsed % 8;
+        const dissolve = phase > 4.4 && phase < 6.4
+            ? clamp((phase - 4.4) / .7, 0, 1) * (1 - clamp((phase - 5.7) / .7, 0, 1))
+            : 0;
+        const distance = particle.startDistance * dissolve * movement;
+        x += Math.cos(particle.angle) * distance;
+        y += Math.sin(particle.angle) * distance;
+    }
+    return { x, y };
+}
+
+function updateParticles(frameScale) {
+    const style = ui.animation.value;
+    const forceScale = Number(settings.motion.value);
+    const pointerRadius = style === "magnetic" ? 260 : 145;
+
+    for (const particle of particles) {
+        const offset = presetOffset(particle);
+        const targetX = particle.x + offset.x;
+        const targetY = particle.y + offset.y;
+        let ax = (targetX - particle.px) * .055;
+        let ay = (targetY - particle.py) * .055;
+        const dx = particle.px - pointer.x;
+        const dy = particle.py - pointer.y;
+        const distance = Math.hypot(dx, dy);
+
+        if (distance > 0 && distance < pointerRadius) {
+            const influence = (1 - distance / pointerRadius) ** 2;
+            const push = influence * (style === "magnetic" ? 1.3 : .68) * forceScale;
+            ax += dx / distance * push;
+            ay += dy / distance * push;
+        }
+
+        particle.vx = (particle.vx + ax * frameScale) * Math.pow(.84, frameScale);
+        particle.vy = (particle.vy + ay * frameScale) * Math.pow(.84, frameScale);
+        particle.px += particle.vx * frameScale;
+        particle.py += particle.vy * frameScale;
+    }
+}
+
+function particleOpacity(particle) {
+    let opacity = .2 + adjustedBrightness(particle.brightness) * .8;
+    if (ui.animation.value === "cinematic") {
+        const distance = Math.hypot(
+            (particle.x - logicalWidth / 2) / logicalWidth,
+            (particle.y - logicalHeight / 2) / logicalHeight
+        );
+        const delay = distance * .8 + (particle.seed / (Math.PI * 2)) * .2;
+        opacity *= clamp((elapsed - delay) / 1.2, 0, 1);
+    } else if (ui.animation.value === "dissolve") {
+        const phase = elapsed % 8;
+        if (phase > 4.4 && phase < 5.8) opacity *= 1 - clamp((phase - 4.4) / 1.4, 0, 1);
+        else if (phase >= 5.8) opacity *= clamp((phase - 5.8) / 1.6, 0, 1);
+    }
+    return opacity;
+}
+
+function drawFrame(targetContext, scale) {
+    targetContext.setTransform(scale, 0, 0, scale, 0, 0);
+    targetContext.globalAlpha = 1;
+    targetContext.shadowBlur = 0;
+    targetContext.fillStyle = "#000";
+    targetContext.fillRect(0, 0, logicalWidth, logicalHeight);
+
+    const baseSpacing = Number(ui.density.value);
+    const size = Number(settings.size.value);
+    const glow = Number(settings.glow.value);
+
+    for (const particle of particles) {
+        const opacity = particleOpacity(particle);
+        if (opacity < .015) continue;
+
+        const brightness = adjustedBrightness(particle.brightness);
+        const radius = Math.max(.65, baseSpacing * size * (.12 + brightness * .24));
+        const color = particleColor(particle);
+        targetContext.globalAlpha = opacity;
+        targetContext.fillStyle = color;
+        targetContext.shadowColor = color;
+        targetContext.shadowBlur = glow * scale;
+        targetContext.beginPath();
+        targetContext.arc(particle.px, particle.py, radius, 0, Math.PI * 2);
+        targetContext.fill();
+    }
+
+    targetContext.globalAlpha = 1;
+    targetContext.shadowBlur = 0;
+}
+
+function animate(timestamp) {
+    const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, .05) : 0;
+    lastFrame = timestamp;
+
+    if (running && particles.length) {
+        elapsed += delta * Number(settings.speed.value);
+        updateParticles(Math.min(delta * 60, 2));
+        dirty = true;
+    }
+
+    if (dirty) {
+        drawFrame(ctx, pixelRatio);
+        dirty = false;
+    }
+    requestAnimationFrame(animate);
+}
+
+function updatePointer(event) {
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    markDirty();
+}
+
+ui.upload.addEventListener("change", event => {
+    handleImageFile(event.target.files && event.target.files[0]);
+    event.target.value = "";
+});
+
+ui.play.addEventListener("click", () => {
+    running = !running;
+    ui.playText.textContent = running ? "Pause" : "Play";
+    ui.play.querySelector(".icon").textContent = running ? "Ⅱ" : "▶";
+    ui.play.setAttribute("aria-label", running ? "Pause animation" : "Play animation");
+    markDirty();
+});
+
+ui.reset.addEventListener("click", () => {
+    resetAnimation();
+    showStatus("Animation reset.");
+    wakeControls();
+});
+
+ui.animation.addEventListener("change", () => {
+    resetAnimation();
+    wakeControls();
+});
+ui.palette.addEventListener("change", markDirty);
+
+ui.density.addEventListener("input", () => {
+    ui.densityValue.value = `${ui.density.value} px`;
+    ui.densityValue.textContent = `${ui.density.value} px`;
+});
+ui.density.addEventListener("change", () => {
+    if (image) {
+        createParticles();
+        resetAnimation();
+        showStatus(`${particles.length.toLocaleString()} particles`);
+    }
+    markDirty();
+});
+
+const outputFormatters = {
+    size: value => `${Number(value).toFixed(1)}×`,
+    speed: value => `${Number(value).toFixed(1)}×`,
+    glow: value => value,
+    motion: value => `${Number(value).toFixed(1)}×`,
+    brightness: value => `${Number(value).toFixed(1)}×`,
+    contrast: value => `${Number(value).toFixed(1)}×`
+};
+
+for (const [key, input] of Object.entries(settings)) {
+    input.addEventListener("input", () => {
+        const formatted = outputFormatters[key](input.value);
+        settingOutputs[key].value = formatted;
+        settingOutputs[key].textContent = formatted;
+        markDirty();
+    });
+}
+
+ui.settings.addEventListener("click", () => {
+    const expanded = ui.toolbarInner.classList.toggle("expanded");
+    ui.settings.setAttribute("aria-expanded", String(expanded));
+    markDirty();
+});
+
+ui.fullscreen.addEventListener("click", async () => {
+    try {
+        if (document.fullscreenElement) {
+            await document.exitFullscreen();
+        } else {
+            await document.documentElement.requestFullscreen();
+        }
+    } catch (error) {
+        showStatus(`Fullscreen unavailable: ${error.message}`);
+    }
+});
+
+document.addEventListener("fullscreenchange", () => {
+    const active = Boolean(document.fullscreenElement);
+    ui.fullscreen.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
+    ui.fullscreen.querySelector(".icon").textContent = active ? "⛶" : "⛶";
+    setCanvasResolution();
+    if (active) {
+        ui.toolbar.classList.remove("is-hidden");
+        wakeControls();
+    } else {
+        wakeControls();
+    }
+});
+
+ui.download.addEventListener("click", () => {
+    const exportCanvas = document.createElement("canvas");
+    const exportScale = 2;
+    exportCanvas.width = Math.round(logicalWidth * exportScale);
+    exportCanvas.height = Math.round(logicalHeight * exportScale);
+    const exportContext = exportCanvas.getContext("2d", { alpha: false });
+    if (!exportContext) {
+        showStatus("PNG export is unavailable in this browser.");
+        return;
+    }
+    drawFrame(exportContext, exportScale);
+    exportCanvas.toBlob(blob => {
+        if (!blob) {
+            showStatus("Could not create the PNG. Please try again.");
+            return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "particle-portrait.png";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showStatus("High-quality portrait saved as PNG.");
+    }, "image/png");
+    wakeControls();
+});
+
+ui.record.addEventListener("click", () => {
+    if (recorder && recorder.state === "recording") {
+        recorder.stop();
+        ui.record.innerHTML = '<span class="icon" aria-hidden="true">●</span> Record';
+        ui.record.setAttribute("aria-label", "Record animation as video");
+        return;
+    }
+
+    if (!canvas.captureStream || !window.MediaRecorder) {
+        showStatus("Video recording is not supported in this browser.");
+        return;
+    }
+
+    try {
+        const stream = canvas.captureStream(30);
+        const mimeType = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]
+            .find(type => MediaRecorder.isTypeSupported(type));
+        recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        recorderChunks = [];
+        recorder.ondataavailable = event => {
+            if (event.data && event.data.size) recorderChunks.push(event.data);
+        };
+        recorder.onerror = () => showStatus("Video recording failed. Try saving a PNG instead.");
+        recorder.onstop = () => {
+            stream.getTracks().forEach(track => track.stop());
+            if (!recorderChunks.length) {
+                showStatus("No video frames were captured.");
+                return;
+            }
+            const video = new Blob(recorderChunks, { type: recorder.mimeType || "video/webm" });
+            const url = URL.createObjectURL(video);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "particle-portrait.webm";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showStatus("Animation saved as a WEBM video.");
+        };
+        recorder.start();
+        ui.record.innerHTML = '<span class="icon" aria-hidden="true">■</span> Stop';
+        ui.record.setAttribute("aria-label", "Stop video recording");
+        showStatus("Recording animation · select Stop when you're done.", 0);
+        wakeControls();
+    } catch (error) {
+        showStatus(`Video recording couldn't start: ${error.message}`);
+    }
+});
+
+canvas.addEventListener("pointermove", updatePointer);
+canvas.addEventListener("pointerleave", () => {
+    pointer.x = -10000;
+    pointer.y = -10000;
+    markDirty();
+});
+
+window.addEventListener("pointermove", wakeControls, { passive: true });
+window.addEventListener("pointerdown", wakeControls, { passive: true });
+window.addEventListener("touchstart", wakeControls, { passive: true });
+window.addEventListener("keydown", wakeControls);
+window.addEventListener("resize", setCanvasResolution);
+
+window.addEventListener("dragenter", event => {
+    event.preventDefault();
+    dragDepth += 1;
+    document.body.classList.add("drop-active");
+});
+window.addEventListener("dragover", event => event.preventDefault());
+window.addEventListener("dragleave", event => {
+    event.preventDefault();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) document.body.classList.remove("drop-active");
+});
+window.addEventListener("drop", event => {
+    event.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove("drop-active");
+    const file = event.dataTransfer && event.dataTransfer.files[0];
+    if (file) handleImageFile(file);
+});
+
+document.addEventListener("visibilitychange", () => {
+    lastFrame = 0;
+});
+
+setCanvasResolution();
+wakeControls();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
